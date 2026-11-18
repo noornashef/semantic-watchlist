@@ -2,7 +2,14 @@
 name = "course-exercise-3"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "faiss-cpu>=1.16.0",
+    "numpy>=2.5.5",
+    "openai>=3.55.1",
+    "rapidfuzz>=3.14.6",
+    "sentence-transformers>=6.3.0",
+    "threadpoolctl>=3.8.0",
+]
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff"]
