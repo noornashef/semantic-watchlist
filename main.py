@@ -3,6 +3,8 @@
 import csv
 from pathlib import Path
 
+from rapidfuzz import fuzz, process
+
 DATA_FILE = Path(__file__).with_name("shows.csv")
 REQUIRED_COLUMNS = {"id", "title", "genres", "description", "premiered", "language"}
 
@@ -39,6 +41,24 @@ def show_details(show):
     print(show["description"])
 
 
+def title_matches(title, shows_by_id):
+    normalized = title.strip().casefold()
+    exact = [
+        show
+        for show in shows_by_id.values()
+        if show["title"].strip().casefold() == normalized
+    ]
+    if exact:
+        return "Matching shows:", exact
+
+    titles_by_id = {
+        show_id: show["title"].strip().casefold()
+        for show_id, show in shows_by_id.items()
+    }
+    suggestions = process.extract(normalized, titles_by_id, scorer=fuzz.WRatio, limit=3)
+    return "Suggested shows:", [shows_by_id[show_id] for _, _, show_id in suggestions]
+
+
 def choose_favourites(shows_by_id, current):
     selected = []
     print(
@@ -48,7 +68,7 @@ def choose_favourites(shows_by_id, current):
     while True:
         if len(selected) == 3:
             print("You have selected 3 shows. Type done or cancel.")
-        answer = input("Show ID: ").strip()
+        answer = input("Show ID or title: ").strip()
         command = answer.casefold()
 
         if command == "cancel":
@@ -65,16 +85,40 @@ def choose_favourites(shows_by_id, current):
         if len(selected) == 3:
             continue
         if not answer:
-            print("Enter a show ID, done or cancel")
+            print("Enter a show ID, title, done or cancel")
             continue
 
         show = shows_by_id.get(answer)
-        if show is None:
-            print("Unknown show ID")
-        elif show in selected:
+        direct_id = show is not None
+        if not direct_id:
+            if command.startswith("tvmaze-"):
+                print("Unknown show ID")
+                continue
+
+            heading, matches = title_matches(answer, shows_by_id)
+            if not matches:
+                print("No matches found")
+                continue
+            print(heading)
+            listed_by_id = {match["id"]: match for match in matches}
+            for match in matches:
+                show_details(match)
+            while True:
+                listed_id = input("Choose a listed ID or cancel: ").strip()
+                if listed_id.casefold() == "cancel":
+                    break
+                show = listed_by_id.get(listed_id)
+                if show is not None:
+                    break
+                print("Please choose a listed ID")
+            if show is None:
+                continue
+
+        if show in selected:
             print("Already selected")
         else:
-            show_details(show)
+            if direct_id:
+                show_details(show)
             selected.append(show)
             print(f"Added: {show_label(show)}")
             labels = ", ".join(show_label(item) for item in selected)

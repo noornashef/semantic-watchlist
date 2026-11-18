@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
-from main import load_catalogue, main, run_menu
+from main import load_catalogue, main, run_menu, title_matches
 
 SHOWS = [
     {
@@ -92,11 +92,11 @@ def test_menu_and_favourite_validation(capsys):
     )
     output = capsys.readouterr().out
     assert prompts.count("Choice: ") == 3
-    assert prompts.count("Show ID: ") == 7
+    assert prompts.count("Show ID or title: ") == 7
     for message in (
         "Favourites: none",
         "Please choose 1 to 4",
-        "Enter a show ID, done or cancel",
+        "Enter a show ID, title, done or cancel",
         "Choose at least one show",
         "Unknown show ID",
         "Already selected",
@@ -126,9 +126,84 @@ def test_three_show_limit_allows_only_done_or_cancel(capsys):
     assert output.count("You have selected 3 shows. Type done or cancel.") == 3
     assert "Added: tvmaze-4 — Fourth" not in output
     assert "Favourites: tvmaze-1 — First, tvmaze-2 — Second, tvmaze-3 — Third" in output
-    assert prompts.count("Show ID: ") == 6
+    assert prompts.count("Show ID or title: ") == 6
 
 
 def test_later_options_are_placeholders(capsys):
     menu_with_answers("2", "3", "4")
     assert capsys.readouterr().out.count("Not implemented yet") == 2
+
+
+def test_the_office_versions_are_separate_exact_matches(capsys):
+    shows = load_catalogue()
+    by_id = {show["id"]: show for show in shows}
+    heading, matches = title_matches("  tHe OfFiCe  ", by_id)
+    assert heading == "Matching shows:"
+    assert [show["id"] for show in matches] == [
+        "tvmaze-526",
+        "tvmaze-1292",
+        "tvmaze-69044",
+    ]
+    with patch(
+        "builtins.input",
+        side_effect=["1", " The Office ", "tvmaze-169", "tvmaze-1292", "done", "4"],
+    ):
+        run_menu(shows)
+    output = capsys.readouterr().out
+    assert "Please choose a listed ID" in output
+    for show_id in ("tvmaze-526", "tvmaze-1292", "tvmaze-69044"):
+        assert show_id in output
+    assert "Favourites: tvmaze-1292 — The Office" in output
+    assert "Added: tvmaze-526" not in output
+
+
+@pytest.mark.parametrize("query", ["Breaking Bda", "Breakin", "zxqvzy unrelated words"])
+def test_fuzzy_suggestions_have_no_minimum_score(query):
+    by_id = {show["id"]: show for show in load_catalogue()}
+    heading, matches = title_matches(query, by_id)
+    assert heading == "Suggested shows:"
+    assert len(matches) == 3
+    assert len({show["id"] for show in matches}) == 3
+    if query == "Breaking Bda":
+        assert matches[0]["title"] == "Breaking Bad"
+
+
+def test_fuzzy_choice_must_be_explicit_and_can_be_cancelled(capsys):
+    prompts = menu_with_answers(
+        "1", "Frist", "tvmaze-999", "cancel", "done", "First", "tvmaze-1", "done", "4"
+    )
+    output = capsys.readouterr().out
+    assert "Suggested shows:" in output
+    assert "Matching shows:" in output
+    assert "Please choose a listed ID" in output
+    assert "Choose at least one show" in output
+    assert "Favourites: tvmaze-1 — First" in output
+    assert prompts.count("Choose a listed ID or cancel: ") == 3
+
+
+def test_duplicate_from_title_search_is_not_added_twice(capsys):
+    menu_with_answers("1", "tvmaze-1", "First", "tvmaze-1", "done", "4")
+    output = capsys.readouterr().out
+    assert "Already selected" in output
+    assert output.count("Added: tvmaze-1 — First") == 1
+
+
+def test_unrelated_text_suggestions_do_not_auto_select(capsys):
+    menu_with_answers("1", "zxqvzy unrelated words", "cancel", "done", "cancel", "4")
+    output = capsys.readouterr().out
+    assert "Suggested shows:" in output
+    assert "Choose at least one show" in output
+    assert "Added:" not in output
+    assert "Favourites: none" in output
+
+
+def test_typo_can_select_a_listed_suggestion(capsys):
+    shows = load_catalogue()
+    with patch(
+        "builtins.input", side_effect=["1", "Breaking Bda", "tvmaze-169", "done", "4"]
+    ):
+        run_menu(shows)
+    output = capsys.readouterr().out
+    assert "Suggested shows:" in output
+    assert "Added: tvmaze-169 — Breaking Bad" in output
+    assert "Favourites: tvmaze-169 — Breaking Bad" in output
