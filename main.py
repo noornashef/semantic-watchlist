@@ -125,10 +125,21 @@ def choose_favourites(shows_by_id, current):
             print(f"Selected: {labels} ({len(selected)}/3)")
 
 
+def show_recommendations(heading, results, shows_by_id):
+    print(heading)
+    for show_id, score in results:
+        show = shows_by_id[show_id]
+        year = (show["premiered"] or "").strip()[:4] or "Unknown"
+        print(f"{show_label(show)} ({year})")
+        print(show["description"])
+        print(f"Similarity: {score:.4f}")
+
+
 def run_menu(shows):
     shows_by_id = {show["id"]: show for show in shows}
     favourites = []
     show_ids = vectors = None
+    faiss_index = None
     while True:
         labels = ", ".join(show_label(show) for show in favourites) or "none"
         print(f"Favourites: {labels}")
@@ -145,26 +156,37 @@ def run_menu(shows):
                 print("Choose favourites first")
                 continue
             try:
-                from recommendations import recommend_numpy
+                from recommendations import (
+                    build_faiss_index,
+                    recommend_faiss,
+                    recommend_numpy,
+                )
 
                 if vectors is None:
                     from embeddings import load_or_create_embeddings
 
                     show_ids, vectors = load_or_create_embeddings(shows)
-                results = recommend_numpy(
-                    [show["id"] for show in favourites], show_ids, vectors
+                if faiss_index is None:
+                    faiss_index = build_faiss_index(vectors)
+                favourite_ids = [show["id"] for show in favourites]
+                numpy_results = recommend_numpy(favourite_ids, show_ids, vectors)
+                faiss_results = recommend_faiss(
+                    favourite_ids, show_ids, vectors, faiss_index
                 )
-            except (OSError, RuntimeError, ValueError) as error:
+            except (OSError, RuntimeError, ValueError, ImportError) as error:
                 print(f"Cannot recommend: {error}")
                 continue
 
-            print("Recommendations (NumPy cosine similarity; not a probability):")
-            for show_id, score in results:
-                show = shows_by_id[show_id]
-                year = (show["premiered"] or "").strip()[:4] or "Unknown"
-                print(f"{show_label(show)} ({year})")
-                print(show["description"])
-                print(f"Similarity: {score:.4f}")
+            show_recommendations(
+                "Recommendations (NumPy cosine similarity; not a probability):",
+                numpy_results,
+                shows_by_id,
+            )
+            show_recommendations(
+                "Recommendations (FAISS cosine similarity; not a probability):",
+                faiss_results,
+                shows_by_id,
+            )
         elif choice == "3":
             print("Not implemented yet")
         elif choice == "4":

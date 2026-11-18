@@ -228,6 +228,10 @@ def test_numpy_recommendations_are_cached_for_session(capsys):
         output.count("Recommendations (NumPy cosine similarity; not a probability):")
         == 2
     )
+    assert (
+        output.count("Recommendations (FAISS cosine similarity; not a probability):")
+        == 2
+    )
     assert "tvmaze-2 — Second (Unknown)" in output
     assert "Description of Second." in output
     assert "Similarity: 0.9000" in output
