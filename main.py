@@ -3,6 +3,7 @@
 import csv
 from pathlib import Path
 
+from openai import APIError
 from rapidfuzz import fuzz, process
 
 DATA_FILE = Path(__file__).with_name("shows.csv")
@@ -188,7 +189,26 @@ def run_menu(shows):
                 shows_by_id,
             )
         elif choice == "3":
-            print("Not implemented yet")
+            if not favourites:
+                print("Choose favourites first")
+                continue
+            theme = input("Theme (optional): ")
+            try:
+                from invent import invent_show
+
+                answer = invent_show(favourites, theme)
+            except (
+                APIError,
+                OSError,
+                ValueError,
+                KeyError,
+                IndexError,
+                ImportError,
+            ) as error:
+                print(f"Cannot invent show: {error}")
+                continue
+            print("Generated fictional show")
+            print(answer)
         elif choice == "4":
             print("Goodbye!")
             return

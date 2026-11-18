@@ -129,11 +129,10 @@ def test_three_show_limit_allows_only_done_or_cancel(capsys):
     assert prompts.count("Show ID or title: ") == 6
 
 
-def test_recommend_requires_favourites_and_invent_is_a_placeholder(capsys):
+def test_recommend_and_invent_require_favourites(capsys):
     menu_with_answers("2", "3", "4")
     output = capsys.readouterr().out
-    assert "Choose favourites first" in output
-    assert output.count("Not implemented yet") == 1
+    assert output.count("Choose favourites first") == 2
 
 
 def test_the_office_versions_are_separate_exact_matches(capsys):
@@ -249,4 +248,39 @@ def test_menu_handles_zero_length_favourite_average(capsys):
         menu_with_answers("1", "tvmaze-1", "tvmaze-2", "done", "2", "4")
     output = capsys.readouterr().out
     assert "Cannot recommend: favourite average has zero length" in output
+    assert "Goodbye!" in output
+
+
+def test_invent_option_only_calls_model_when_selected(capsys):
+    with patch(
+        "invent.invent_show", return_value="Title: New\nGenre: Drama\nPitch: A story."
+    ) as invent:
+        menu_with_answers("1", "tvmaze-1", "done", "3", "mystery", "4")
+    output = capsys.readouterr().out
+    invent.assert_called_once_with([SHOWS[0]], "mystery")
+    assert (
+        "Generated fictional show\nTitle: New\nGenre: Drama\nPitch: A story." in output
+    )
+    assert "Favourites: tvmaze-1 — First" in output
+    assert "New —" not in output
+
+
+def test_api_failure_returns_to_menu_and_local_recommendations_work(capsys):
+    import httpx2
+    import numpy as np
+    from openai import APIConnectionError
+
+    ids = [show["id"] for show in SHOWS]
+    vectors = np.zeros((len(SHOWS), 384), dtype=np.float32)
+    vectors[:, 0] = [1, 0.9, 0.8, 0.7]
+    error = APIConnectionError(request=httpx2.Request("POST", "https://openrouter.ai"))
+    with (
+        patch("invent.invent_show", side_effect=error),
+        patch("embeddings.load_or_create_embeddings", return_value=(ids, vectors)),
+    ):
+        menu_with_answers("1", "tvmaze-1", "done", "3", "", "2", "4")
+    output = capsys.readouterr().out
+    assert "Cannot invent show:" in output
+    assert "Recommendations (NumPy cosine similarity; not a probability):" in output
+    assert "Recommendations (FAISS cosine similarity; not a probability):" in output
     assert "Goodbye!" in output
