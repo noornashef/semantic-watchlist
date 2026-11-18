@@ -148,9 +148,9 @@ def run_menu(shows):
                 from recommendations import recommend_numpy
 
                 if vectors is None:
-                    from embeddings import encode_catalogue
+                    from embeddings import load_or_create_embeddings
 
-                    show_ids, vectors = encode_catalogue(shows)
+                    show_ids, vectors = load_or_create_embeddings(shows)
                 results = recommend_numpy(
                     [show["id"] for show in favourites], show_ids, vectors
                 )

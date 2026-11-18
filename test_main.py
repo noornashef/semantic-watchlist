@@ -217,7 +217,9 @@ def test_numpy_recommendations_are_cached_for_session(capsys):
     vectors = np.zeros((len(SHOWS), 384), dtype=np.float32)
     vectors[:, 0] = [1.0, 0.9, 0.8, 0.7]
     ids = [show["id"] for show in SHOWS]
-    with patch("embeddings.encode_catalogue", return_value=(ids, vectors)) as encode:
+    with patch(
+        "embeddings.load_or_create_embeddings", return_value=(ids, vectors)
+    ) as encode:
         menu_with_answers("2", "1", "tvmaze-1", "done", "2", "2", "4")
     output = capsys.readouterr().out
     encode.assert_called_once_with(SHOWS)
@@ -239,7 +241,7 @@ def test_menu_handles_zero_length_favourite_average(capsys):
     vectors = np.zeros((len(SHOWS), 384), dtype=np.float32)
     vectors[0, 0] = 1
     vectors[1, 0] = -1
-    with patch("embeddings.encode_catalogue", return_value=(ids, vectors)):
+    with patch("embeddings.load_or_create_embeddings", return_value=(ids, vectors)):
         menu_with_answers("1", "tvmaze-1", "tvmaze-2", "done", "2", "4")
     output = capsys.readouterr().out
     assert "Cannot recommend: favourite average has zero length" in output
