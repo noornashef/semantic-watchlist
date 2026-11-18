@@ -128,6 +128,7 @@ def choose_favourites(shows_by_id, current):
 def run_menu(shows):
     shows_by_id = {show["id"]: show for show in shows}
     favourites = []
+    show_ids = vectors = None
     while True:
         labels = ", ".join(show_label(show) for show in favourites) or "none"
         print(f"Favourites: {labels}")
@@ -139,7 +140,32 @@ def run_menu(shows):
 
         if choice == "1":
             favourites = choose_favourites(shows_by_id, favourites)
-        elif choice in {"2", "3"}:
+        elif choice == "2":
+            if not favourites:
+                print("Choose favourites first")
+                continue
+            try:
+                from recommendations import recommend_numpy
+
+                if vectors is None:
+                    from embeddings import encode_catalogue
+
+                    show_ids, vectors = encode_catalogue(shows)
+                results = recommend_numpy(
+                    [show["id"] for show in favourites], show_ids, vectors
+                )
+            except (OSError, RuntimeError, ValueError) as error:
+                print(f"Cannot recommend: {error}")
+                continue
+
+            print("Recommendations (NumPy cosine similarity; not a probability):")
+            for show_id, score in results:
+                show = shows_by_id[show_id]
+                year = (show["premiered"] or "").strip()[:4] or "Unknown"
+                print(f"{show_label(show)} ({year})")
+                print(show["description"])
+                print(f"Similarity: {score:.4f}")
+        elif choice == "3":
             print("Not implemented yet")
         elif choice == "4":
             print("Goodbye!")

@@ -129,9 +129,11 @@ def test_three_show_limit_allows_only_done_or_cancel(capsys):
     assert prompts.count("Show ID or title: ") == 6
 
 
-def test_later_options_are_placeholders(capsys):
+def test_recommend_requires_favourites_and_invent_is_a_placeholder(capsys):
     menu_with_answers("2", "3", "4")
-    assert capsys.readouterr().out.count("Not implemented yet") == 2
+    output = capsys.readouterr().out
+    assert "Choose favourites first" in output
+    assert output.count("Not implemented yet") == 1
 
 
 def test_the_office_versions_are_separate_exact_matches(capsys):
@@ -207,3 +209,38 @@ def test_typo_can_select_a_listed_suggestion(capsys):
     assert "Suggested shows:" in output
     assert "Added: tvmaze-169 — Breaking Bad" in output
     assert "Favourites: tvmaze-169 — Breaking Bad" in output
+
+
+def test_numpy_recommendations_are_cached_for_session(capsys):
+    import numpy as np
+
+    vectors = np.zeros((len(SHOWS), 384), dtype=np.float32)
+    vectors[:, 0] = [1.0, 0.9, 0.8, 0.7]
+    ids = [show["id"] for show in SHOWS]
+    with patch("embeddings.encode_catalogue", return_value=(ids, vectors)) as encode:
+        menu_with_answers("2", "1", "tvmaze-1", "done", "2", "2", "4")
+    output = capsys.readouterr().out
+    encode.assert_called_once_with(SHOWS)
+    assert "Choose favourites first" in output
+    assert (
+        output.count("Recommendations (NumPy cosine similarity; not a probability):")
+        == 2
+    )
+    assert "tvmaze-2 — Second (Unknown)" in output
+    assert "Description of Second." in output
+    assert "Similarity: 0.9000" in output
+    assert "tvmaze-1 — First (2011)" not in output
+
+
+def test_menu_handles_zero_length_favourite_average(capsys):
+    import numpy as np
+
+    ids = [show["id"] for show in SHOWS]
+    vectors = np.zeros((len(SHOWS), 384), dtype=np.float32)
+    vectors[0, 0] = 1
+    vectors[1, 0] = -1
+    with patch("embeddings.encode_catalogue", return_value=(ids, vectors)):
+        menu_with_answers("1", "tvmaze-1", "tvmaze-2", "done", "2", "4")
+    output = capsys.readouterr().out
+    assert "Cannot recommend: favourite average has zero length" in output
+    assert "Goodbye!" in output

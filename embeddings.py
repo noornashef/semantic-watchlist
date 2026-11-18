@@ -2,8 +2,6 @@
 
 import numpy as np
 
-from main import load_catalogue
-
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
 
@@ -15,7 +13,7 @@ def show_text(show):
     return f"Genres: {genres}\nDescription: {description}"
 
 
-def create_embeddings(shows, model=None):
+def encode_catalogue(shows, model=None, report_shape=False):
     if model is None:
         from sentence_transformers import SentenceTransformer
 
@@ -23,14 +21,6 @@ def create_embeddings(shows, model=None):
 
     texts = [show_text(show) for show in shows]
     show_ids = [show["id"] for show in shows]
-
-    first_vector = model.encode(
-        texts[0], normalize_embeddings=True, convert_to_numpy=True
-    )
-    print(f"Single embedding shape: {first_vector.shape}")
-    if first_vector.shape != (384,):
-        raise ValueError("expected a 384-dimensional show embedding")
-
     vectors = model.encode(
         texts,
         batch_size=32,
@@ -39,13 +29,31 @@ def create_embeddings(shows, model=None):
         convert_to_numpy=True,
     )
     vectors = np.asarray(vectors, dtype=np.float32)
-    print(f"Catalogue embeddings shape: {vectors.shape}")
+    if report_shape:
+        print(f"Catalogue embeddings shape: {vectors.shape}")
     if vectors.shape != (len(show_ids), 384):
         raise ValueError("embedding rows do not match the catalogue")
     return show_ids, vectors
 
 
+def create_embeddings(shows, model=None):
+    if model is None:
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(MODEL_NAME, device="cpu")
+
+    first_vector = model.encode(
+        show_text(shows[0]), normalize_embeddings=True, convert_to_numpy=True
+    )
+    print(f"Single embedding shape: {first_vector.shape}")
+    if first_vector.shape != (384,):
+        raise ValueError("expected a 384-dimensional show embedding")
+    return encode_catalogue(shows, model=model, report_shape=True)
+
+
 def main():
+    from main import load_catalogue
+
     print("ShowSuggester Remix")
     print("Data: TVmaze (https://www.tvmaze.com), CC BY-SA 4.0")
     shows = load_catalogue()

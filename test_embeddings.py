@@ -1,6 +1,6 @@
 import numpy as np
 
-from embeddings import create_embeddings, show_text
+from embeddings import create_embeddings, encode_catalogue, show_text
 
 
 class FakeModel:
@@ -48,3 +48,14 @@ def test_one_string_then_full_catalogue_in_id_order(capsys):
     output = capsys.readouterr().out
     assert "Single embedding shape: (384,)" in output
     assert "Catalogue embeddings shape: (2, 384)" in output
+
+
+def test_menu_encoding_omits_development_shape_check(capsys):
+    shows = [{"id": "tvmaze-1", "genres": "", "description": "A show."}]
+    model = FakeModel()
+    show_ids, vectors = encode_catalogue(shows, model=model)
+    assert show_ids == ["tvmaze-1"]
+    assert vectors.shape == (1, 384)
+    assert len(model.calls) == 1
+    assert model.calls[0][0] == ["A show."]
+    assert capsys.readouterr().out == ""
