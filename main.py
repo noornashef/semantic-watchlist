@@ -6,6 +6,8 @@ from pathlib import Path
 from openai import APIError
 from rapidfuzz import fuzz, process
 
+from invent import MissingCourseAPIKey
+
 DATA_FILE = Path(__file__).with_name("shows.csv")
 REQUIRED_COLUMNS = {"id", "title", "genres", "description", "premiered", "language"}
 
@@ -128,12 +130,15 @@ def choose_favourites(shows_by_id, current):
 
 def show_recommendations(heading, results, shows_by_id):
     print(heading)
-    for show_id, score in results:
+    for rank, (show_id, score) in enumerate(results, 1):
         show = shows_by_id[show_id]
         year = (show["premiered"] or "").strip()[:4] or "Unknown"
-        print(f"{show_label(show)} ({year})")
+        print(f"{rank}. {show_label(show)} ({year}) — Similarity: {score:.4f}")
         print(show["description"])
-        print(f"Similarity: {score:.4f}")
+
+
+def short_reason(error):
+    return (str(error).splitlines() or [type(error).__name__])[0][:200]
 
 
 def run_menu(shows):
@@ -154,8 +159,11 @@ def run_menu(shows):
             favourites = choose_favourites(shows_by_id, favourites)
         elif choice == "2":
             if not favourites:
-                print("Choose favourites first")
+                print("Choose favourites first using option 1")
                 continue
+            print("Recommendations for:")
+            for show in favourites:
+                print(show_label(show))
             try:
                 from recommendations import (
                     build_faiss_index,
@@ -167,36 +175,48 @@ def run_menu(shows):
                     from embeddings import load_or_create_embeddings
 
                     show_ids, vectors = load_or_create_embeddings(shows)
-                if faiss_index is None:
-                    faiss_index = build_faiss_index(vectors)
                 favourite_ids = [show["id"] for show in favourites]
                 numpy_results = recommend_numpy(favourite_ids, show_ids, vectors)
+                if faiss_index is None:
+                    print("Building FAISS index...")
+                    faiss_index = build_faiss_index(vectors)
+                    print("FAISS index ready.")
                 faiss_results = recommend_faiss(
                     favourite_ids, show_ids, vectors, faiss_index
                 )
             except (OSError, RuntimeError, ValueError, ImportError) as error:
-                print(f"Cannot recommend: {error}")
+                if str(error) == "favourite average has zero length":
+                    print("Cannot recommend from these favourites. Choose another set")
+                else:
+                    print(f"Could not prepare recommendations: {short_reason(error)}")
                 continue
 
+            print("Similarity is not a probability")
             show_recommendations(
-                "Recommendations (NumPy cosine similarity; not a probability):",
+                "NumPy recommendations",
                 numpy_results,
                 shows_by_id,
             )
             show_recommendations(
-                "Recommendations (FAISS cosine similarity; not a probability):",
+                "FAISS recommendations",
                 faiss_results,
                 shows_by_id,
             )
         elif choice == "3":
             if not favourites:
-                print("Choose favourites first")
+                print("Choose favourites first using option 1")
                 continue
-            theme = input("Theme (optional): ")
+            print("Favourites for fictional show:")
+            for show in favourites:
+                print(show_label(show))
+            theme = input("Theme (optional, Enter to skip): ")
             try:
                 from invent import invent_show
 
                 answer = invent_show(favourites, theme)
+            except MissingCourseAPIKey:
+                print("Course API key is missing. Add it to .env for this option.")
+                continue
             except (
                 APIError,
                 OSError,
@@ -205,7 +225,7 @@ def run_menu(shows):
                 IndexError,
                 ImportError,
             ) as error:
-                print(f"Cannot invent show: {error}")
+                print(f"Could not generate a show: {short_reason(error)}")
                 continue
             print("Generated fictional show")
             print(answer)

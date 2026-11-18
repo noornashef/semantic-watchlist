@@ -54,18 +54,21 @@ def benchmark(vectors, queries):
 
     faiss.omp_set_num_threads(1)
     with threadpool_limits(limits=1):
+        print("Building benchmark index...")
         start = time.perf_counter()
         index = faiss.IndexHNSWFlat(384, 16, faiss.METRIC_INNER_PRODUCT)
         index.hnsw.efConstruction = 100
         index.add(np.ascontiguousarray(vectors))
         build_seconds = time.perf_counter() - start
 
+        print("NumPy: Running warm-up and timed queries...")
         exact, numpy_ms = time_queries(
             lambda query: numpy_top_ten(vectors, query), queries
         )
         faiss_runs = []
         for ef_search in (16, 64):
             index.hnsw.efSearch = ef_search
+            print(f"FAISS efSearch={ef_search}: Running warm-up and timed queries...")
             found, faiss_ms = time_queries(
                 lambda query: index.search(query.reshape(1, 384), TOP_K)[1][0].tolist(),
                 queries,
@@ -92,10 +95,13 @@ def main():
     if vectors.shape != (10000, 384) or queries.shape != (100, 384):
         raise ValueError("benchmark data has unexpected shape; run make_benchmark.py")
 
-    print(f"{'Method':<20} {'Build (s)':>10} {'Avg (ms/query)':>16} {'Recall@10':>10}")
-    for method, build_seconds, average_ms, recall in benchmark(vectors, queries):
+    print("Benchmark: 10000 vectors, 100 queries, CPU, one numerical thread.")
+    rows = benchmark(vectors, queries)
+    print("Method | Build seconds | Mean query milliseconds | Recall@10")
+    for method, build_seconds, average_ms, recall in rows:
         build = "N/A" if build_seconds is None else f"{build_seconds:.4f}"
-        print(f"{method:<20} {build:>10} {average_ms:>16.4f} {recall:>10.4f}")
+        print(f"{method} | {build} | {average_ms:.4f} | {recall:.4f}")
+    print("Benchmark finished")
 
 
 if __name__ == "__main__":

@@ -132,7 +132,7 @@ def test_three_show_limit_allows_only_done_or_cancel(capsys):
 def test_recommend_and_invent_require_favourites(capsys):
     menu_with_answers("2", "3", "4")
     output = capsys.readouterr().out
-    assert output.count("Choose favourites first") == 2
+    assert output.count("Choose favourites first using option 1") == 2
 
 
 def test_the_office_versions_are_separate_exact_matches(capsys):
@@ -222,19 +222,15 @@ def test_numpy_recommendations_are_cached_for_session(capsys):
         menu_with_answers("2", "1", "tvmaze-1", "done", "2", "2", "4")
     output = capsys.readouterr().out
     encode.assert_called_once_with(SHOWS)
-    assert "Choose favourites first" in output
-    assert (
-        output.count("Recommendations (NumPy cosine similarity; not a probability):")
-        == 2
-    )
-    assert (
-        output.count("Recommendations (FAISS cosine similarity; not a probability):")
-        == 2
-    )
-    assert "tvmaze-2 — Second (Unknown)" in output
+    assert "Choose favourites first using option 1" in output
+    assert output.count("NumPy recommendations") == 2
+    assert output.count("FAISS recommendations") == 2
+    assert output.count("Building FAISS index...") == 1
+    assert output.count("FAISS index ready.") == 1
+    assert output.count("Similarity is not a probability") == 2
+    assert "1. tvmaze-2 — Second (Unknown) — Similarity: 0.9000" in output
     assert "Description of Second." in output
-    assert "Similarity: 0.9000" in output
-    assert "tvmaze-1 — First (2011)" not in output
+    assert "1. tvmaze-1 — First (2011)" not in output
 
 
 def test_menu_handles_zero_length_favourite_average(capsys):
@@ -247,7 +243,8 @@ def test_menu_handles_zero_length_favourite_average(capsys):
     with patch("embeddings.load_or_create_embeddings", return_value=(ids, vectors)):
         menu_with_answers("1", "tvmaze-1", "tvmaze-2", "done", "2", "4")
     output = capsys.readouterr().out
-    assert "Cannot recommend: favourite average has zero length" in output
+    assert "Cannot recommend from these favourites. Choose another set" in output
+    assert "NumPy recommendations" not in output
     assert "Goodbye!" in output
 
 
@@ -280,7 +277,7 @@ def test_api_failure_returns_to_menu_and_local_recommendations_work(capsys):
     ):
         menu_with_answers("1", "tvmaze-1", "done", "3", "", "2", "4")
     output = capsys.readouterr().out
-    assert "Cannot invent show:" in output
-    assert "Recommendations (NumPy cosine similarity; not a probability):" in output
-    assert "Recommendations (FAISS cosine similarity; not a probability):" in output
+    assert "Could not generate a show:" in output
+    assert "NumPy recommendations" in output
+    assert "FAISS recommendations" in output
     assert "Goodbye!" in output

@@ -9,6 +9,10 @@ from openai import OpenAI
 MODEL_CONFIG = Path(__file__).with_name("course_models.json")
 
 
+class MissingCourseAPIKey(Exception):
+    """The course key was not loaded from .env."""
+
+
 def invent_show(favourites, theme):
     """Return the model's unparsed answer; do not change the catalogue."""
     with MODEL_CONFIG.open(encoding="utf-8") as file:
@@ -36,6 +40,10 @@ def invent_show(favourites, theme):
         },
     ]
 
+    if not os.environ.get("OPENROUTER_API_KEY"):
+        raise MissingCourseAPIKey
+    print(f"Model: {model_id}")
+    print("Generating a fictional show...")
     client = OpenAI(
         base_url="https://openrouter.ai/api/v1",
         api_key=os.environ["OPENROUTER_API_KEY"],

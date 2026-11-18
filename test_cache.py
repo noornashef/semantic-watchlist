@@ -52,8 +52,9 @@ def test_second_load_reuses_cache_without_encoding(tmp_path, capsys):
         assert cached["catalogue_hash"].item() == catalogue_hash(SHOWS)
         assert cached["ids"].tolist() == ids
     output = capsys.readouterr().out
-    assert "Created new embeddings." in output
-    assert "Loaded embeddings from cache." in output
+    assert "Creating embeddings for 2 shows." in output
+    assert "Embeddings saved to cache." in output
+    assert "Loaded cached embeddings for 2 shows." in output
 
 
 @pytest.mark.parametrize(
@@ -81,7 +82,9 @@ def test_invalid_cache_rebuilds(tmp_path, capsys, change):
 
     load_or_create_embeddings(SHOWS, cache_dir=tmp_path, model=model)
     assert model.calls == 2
-    assert capsys.readouterr().out.count("Created new embeddings.") == 2
+    output = capsys.readouterr().out
+    assert output.count("Embeddings saved to cache.") == 2
+    assert "Rebuilding embedding cache\nCreating embeddings for 2 shows." in output
 
 
 def test_changed_text_or_order_rebuilds(tmp_path):

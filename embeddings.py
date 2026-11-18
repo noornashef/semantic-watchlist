@@ -60,6 +60,7 @@ def load_or_create_embeddings(shows, cache_dir=CACHE_DIR, model=None):
     expected_ids = [show["id"] for show in shows]
     expected_hash = catalogue_hash(shows)
     path = cache_dir / "show_embeddings.npz"
+    cache_exists = path.exists()
 
     try:
         with np.load(path, allow_pickle=False) as cached:
@@ -75,11 +76,14 @@ def load_or_create_embeddings(shows, cache_dir=CACHE_DIR, model=None):
             and vectors.dtype == np.float32
             and np.isfinite(vectors).all()
         ):
-            print("Loaded embeddings from cache.")
+            print(f"Loaded cached embeddings for {len(shows)} shows.")
             return expected_ids, vectors
     except (OSError, ValueError, KeyError, TypeError, EOFError, zipfile.BadZipFile):
         pass
 
+    if cache_exists:
+        print("Rebuilding embedding cache")
+    print(f"Creating embeddings for {len(shows)} shows.")
     ids, vectors = encode_catalogue(shows, model=model)
     cache_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
@@ -98,7 +102,7 @@ def load_or_create_embeddings(shows, cache_dir=CACHE_DIR, model=None):
             os.replace(temp_path, path)
         finally:
             temp_path.unlink(missing_ok=True)
-    print("Created new embeddings.")
+    print("Embeddings saved to cache.")
     return ids, vectors
 
 

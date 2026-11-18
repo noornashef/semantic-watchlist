@@ -1,10 +1,12 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from invent import invent_show
+import pytest
+
+from invent import MissingCourseAPIKey, invent_show
 
 
-def test_invent_sends_favourite_descriptions_theme_and_model_settings():
+def test_invent_sends_favourite_descriptions_theme_and_model_settings(capsys):
     favourites = [
         {"id": "tvmaze-527", "title": "The Sopranos", "description": "A mob family."},
         {"id": "tvmaze-169", "title": "Breaking Bad", "description": "A teacher."},
@@ -37,6 +39,9 @@ def test_invent_sends_favourite_descriptions_theme_and_model_settings():
     assert "A mob family." in user_prompt
     assert "A teacher." in user_prompt
     assert "Optional theme: coastal mystery" in user_prompt
+    assert capsys.readouterr().out == (
+        "Model: google/gemini-2.5-flash-lite\nGenerating a fictional show...\n"
+    )
 
 
 def test_empty_theme_is_optional():
@@ -52,3 +57,13 @@ def test_empty_theme_is_optional():
         "messages"
     ][1]["content"]
     assert "Optional theme: No specific theme." in prompt
+
+
+def test_missing_key_does_not_create_a_client():
+    with (
+        patch("invent.OpenAI") as client_type,
+        patch.dict("os.environ", {}, clear=True),
+        pytest.raises(MissingCourseAPIKey),
+    ):
+        invent_show([{"id": "tvmaze-1", "title": "First", "description": "One."}], "")
+    client_type.assert_not_called()
