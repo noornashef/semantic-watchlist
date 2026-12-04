@@ -1,4 +1,4 @@
-"""Console menu and session-only favourite selection for ShowSuggester Remix."""
+"""Console menu and session-only favourite selection for Semantic Watchlist."""
 
 import csv
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 from openai import APIError
 from rapidfuzz import fuzz, process
 
-from invent import MissingCourseAPIKey
+from invent import MissingAPIKey
 
 DATA_FILE = Path(__file__).with_name("shows.csv")
 REQUIRED_COLUMNS = {"id", "title", "genres", "description", "premiered", "language"}
@@ -214,8 +214,8 @@ def run_menu(shows):
                 from invent import invent_show
 
                 answer = invent_show(favourites, theme)
-            except MissingCourseAPIKey:
-                print("Course API key is missing. Add it to .env for this option.")
+            except MissingAPIKey:
+                print("OpenRouter API key is missing. Add it to .env for this option.")
                 continue
             except (
                 APIError,
@@ -237,7 +237,7 @@ def run_menu(shows):
 
 
 def main():
-    print("ShowSuggester Remix")
+    print("Semantic Watchlist")
     print("Data: TVmaze (https://www.tvmaze.com), CC BY-SA 4.0")
     try:
         shows = load_catalogue()

@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
-from invent import MissingCourseAPIKey, invent_show
+from invent import MissingAPIKey, invent_show
 
 
 def test_invent_sends_favourite_descriptions_theme_and_model_settings(capsys):
@@ -63,7 +63,7 @@ def test_missing_key_does_not_create_a_client():
     with (
         patch("invent.OpenAI") as client_type,
         patch.dict("os.environ", {}, clear=True),
-        pytest.raises(MissingCourseAPIKey),
+        pytest.raises(MissingAPIKey),
     ):
         invent_show([{"id": "tvmaze-1", "title": "First", "description": "One."}], "")
     client_type.assert_not_called()

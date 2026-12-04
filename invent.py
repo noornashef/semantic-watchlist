@@ -6,11 +6,11 @@ from pathlib import Path
 
 from openai import OpenAI
 
-MODEL_CONFIG = Path(__file__).with_name("course_models.json")
+MODEL_CONFIG = Path(__file__).with_name("models.json")
 
 
-class MissingCourseAPIKey(Exception):
-    """The course key was not loaded from .env."""
+class MissingAPIKey(Exception):
+    """OPENROUTER_API_KEY was not loaded from .env."""
 
 
 def invent_show(favourites, theme):
@@ -41,7 +41,7 @@ def invent_show(favourites, theme):
     ]
 
     if not os.environ.get("OPENROUTER_API_KEY"):
-        raise MissingCourseAPIKey
+        raise MissingAPIKey
     print(f"Model: {model_id}")
     print("Generating a fictional show...")
     client = OpenAI(

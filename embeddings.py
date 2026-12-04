@@ -124,7 +124,7 @@ def create_embeddings(shows, model=None):
 def main():
     from main import load_catalogue
 
-    print("ShowSuggester Remix")
+    print("Semantic Watchlist")
     print("Data: TVmaze (https://www.tvmaze.com), CC BY-SA 4.0")
     shows = load_catalogue()
     print(f"Loaded {len(shows)} shows.")

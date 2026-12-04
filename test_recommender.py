@@ -1,4 +1,4 @@
-"""Offline final-menu and recommendation checks (no model or course key needed)."""
+"""Offline final-menu and recommendation checks (no model or API key needed)."""
 
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -141,7 +141,7 @@ def test_missing_key_and_preparation_failure_return_to_menu(capsys):
     ):
         run_menu(SHOWS)
     output = capsys.readouterr().out
-    assert "Course API key is missing. Add it to .env for this option." in output
+    assert "OpenRouter API key is missing. Add it to .env for this option." in output
     assert "Could not prepare recommendations: model unavailable" in output
     assert "NumPy recommendations" not in output
     assert "FAISS recommendations" not in output
